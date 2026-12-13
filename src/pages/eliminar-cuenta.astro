@@ -1,0 +1,120 @@
+---
+/**
+ * Eliminar cuenta. URL pública exigida por Google Play (y útil para App Store 5.1.1(v)).
+ * - Con sesión: formulario con contraseña + confirmación → DELETE /v1/auth/account.
+ * - Sin sesión: explica qué se borra y cómo hacerlo (app o iniciando sesión aquí).
+ * Decisión de producto 2026-12-13: cancelación inmediata de Stripe sin reembolso + borrado completo.
+ */
+import Layout from '../layouts/Layout.astro';
+import { apiFetch, ApiError } from '../lib/api';
+import { clearSessionCookie } from '../lib/session';
+
+const user = Astro.locals.user;
+const token = Astro.locals.sessionToken;
+const done = Astro.url.searchParams.get('eliminada') === '1';
+
+let error: string | null = null;
+
+if (Astro.request.method === 'POST' && user && token) {
+  const form = await Astro.request.formData();
+  const password = String(form.get('password') ?? '');
+  const confirmed = form.get('confirm') === 'si';
+
+  if (!confirmed) {
+    error = 'Marca la casilla para confirmar que entiendes que esto no se puede deshacer.';
+  } else {
+    try {
+      await apiFetch('/auth/account', { method: 'DELETE', token, body: { password } });
+      clearSessionCookie(Astro.cookies);
+      return Astro.redirect('/eliminar-cuenta?eliminada=1');
+    } catch (e) {
+      // Los mensajes vienen del API (validación de contraseña / Stripe), no de la URL.
+      error = e instanceof ApiError ? e.message : 'No pudimos eliminar tu cuenta. Intenta de nuevo.';
+    }
+  }
+}
+
+const inputClass =
+  'mt-2 w-full rounded-lg border border-brand-line bg-brand-ink/60 px-4 py-3 text-white placeholder-white/30 focus:border-brand-green focus:outline-none focus:ring-1 focus:ring-brand-green/40';
+---
+
+<Layout title="Eliminar cuenta · SPEI Scan">
+  <section class="min-h-screen px-4 sm:px-6 pt-28 pb-20">
+    <div class="max-w-2xl mx-auto">
+      <p class="eyebrow">Tu cuenta</p>
+      <h1 class="display-h2 mt-2">Eliminar cuenta</h1>
+
+      {done ? (
+        <div class="card p-7 mt-8" role="status">
+          <h2 class="font-display text-2xl text-white">Tu cuenta fue eliminada</h2>
+          <p class="text-white/65 text-sm mt-3">
+            Borramos tu cuenta, tu historial de validaciones y cancelamos tu suscripción. Si tenías la app
+            abierta, tu sesión se cerrará la próxima vez que la uses.
+          </p>
+          <a href="/" class="btn-ghost mt-6 inline-flex">Volver al inicio</a>
+        </div>
+      ) : (
+        <>
+          <div class="card p-7 mt-8 space-y-4 text-sm text-white/70">
+            <h2 class="font-display text-xl text-white">Qué se elimina</h2>
+            <ul class="list-disc pl-5 space-y-1.5">
+              <li>Tu cuenta: nombre, correo y contraseña.</li>
+              <li>Todo tu historial de validaciones, incluidos los datos extraídos de los comprobantes.</li>
+              <li>Tus sesiones abiertas en la app y en este sitio.</li>
+            </ul>
+            <h2 class="font-display text-xl text-white pt-2">Tu suscripción</h2>
+            <p>
+              Si tienes un plan activo, se cancela <strong class="text-white">de inmediato y sin reembolso</strong>
+              del período en curso. Stripe, nuestro procesador de pagos, conserva los registros de cobro que exige
+              la ley fiscal.
+            </p>
+            <p class="text-red-200/90">Esta acción no se puede deshacer.</p>
+          </div>
+
+          {user ? (
+            <form method="POST" class="card p-7 mt-6 space-y-5">
+              {error && (
+                <div role="alert" class="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">
+                  {error}
+                </div>
+              )}
+
+              <p class="text-sm text-white/65">
+                Vas a eliminar la cuenta <strong class="text-white">{user.email}</strong>.
+              </p>
+
+              <label class="block">
+                <span class="text-xs font-mono uppercase tracking-wider text-white/40">Contraseña</span>
+                <input type="password" name="password" required autocomplete="current-password" class={inputClass} />
+              </label>
+
+              <label class="flex items-start gap-3 text-sm text-white/70">
+                <input type="checkbox" name="confirm" value="si" required class="mt-1 accent-red-500" />
+                <span>Entiendo que se eliminarán mi cuenta y mis datos, y que no se puede deshacer.</span>
+              </label>
+
+              <button type="submit" class="btn-ghost w-full border-red-500/40 text-red-300 hover:text-red-200">
+                Eliminar mi cuenta definitivamente
+              </button>
+              <a href="/cuenta" class="block text-center text-sm text-white/50 hover:text-white">Cancelar</a>
+            </form>
+          ) : (
+            <div class="card p-7 mt-6 space-y-4 text-sm text-white/70">
+              <h2 class="font-display text-xl text-white">Cómo eliminarla</h2>
+              <ol class="list-decimal pl-5 space-y-1.5">
+                <li><strong class="text-white">Desde la app:</strong> Perfil → Eliminar cuenta.</li>
+                <li><strong class="text-white">Desde aquí:</strong> inicia sesión y vuelve a esta página.</li>
+              </ol>
+              <a href="/login?return_to=%2Feliminar-cuenta" class="btn-primary inline-flex mt-2">Iniciar sesión</a>
+              <p class="pt-2">
+                ¿No puedes entrar a tu cuenta? Escríbenos desde el correo con el que te registraste a
+                <a href="mailto:privacidad@speivalidator.com" class="text-brand-green hover:underline">privacidad@speivalidator.com</a>
+                y la eliminamos por ti.
+              </p>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  </section>
+</Layout>

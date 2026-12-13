@@ -4,7 +4,7 @@ import { apiFetch, ApiError } from '../lib/api';
 import { setSessionCookie } from '../lib/session';
 import type { AuthResponse } from '../lib/types';
 
-const ALLOWED_RETURN = ['/cuenta', '/checkout', '/checkout/success'];
+const ALLOWED_RETURN = ['/cuenta', '/checkout', '/checkout/success', '/eliminar-cuenta'];
 
 let error: string | null = null;
 let name = '';
