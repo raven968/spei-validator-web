@@ -18,7 +18,7 @@ export const POST: APIRoute = async ({ request, locals, redirect }) => {
       origin: webUrl,
       body: {
         plan_slug: planSlug,
-        success_url: `${webUrl}/checkout/success`,
+        success_url: `${webUrl}/checkout/success?plan=${encodeURIComponent(planSlug)}`,
         cancel_url: `${webUrl}/checkout/cancel`,
       },
     });

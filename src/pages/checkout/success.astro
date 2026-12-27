@@ -1,23 +1,83 @@
 ---
 import Layout from '../../layouts/Layout.astro';
+import { apiFetch } from '../../lib/api';
+import type { Plan, SubscriptionStatus } from '../../lib/types';
+
+/**
+ * Stripe regresa aquí tras pagar o cambiar de plan. El webhook puede tardar unos segundos, así
+ * que se consulta el estado real y, si aún no se refleja, la página se recarga sola.
+ */
+const MAX_ATTEMPTS = 6;
+const RETRY_SECONDS = 4;
+
+const token = Astro.locals.sessionToken!;
+const slug = Astro.url.searchParams.get('plan');
+const attempt = Math.max(1, Number.parseInt(Astro.url.searchParams.get('intento') ?? '1', 10) || 1);
+
+let plan: Plan | undefined;
+let confirmed = false;
+
+try {
+  const [plans, status] = await Promise.all([
+    apiFetch<Plan[]>('/plans/all'),
+    apiFetch<SubscriptionStatus>('/subscription/status', { token }),
+  ]);
+  const expected = plans.find((p) => p.slug === slug);
+  confirmed = status.subscribed && (!expected || status.plan_slug === expected.slug);
+  plan = expected ?? plans.find((p) => p.slug === status.plan_slug);
+} catch {
+  // No se pudo consultar: se trata como pendiente, nunca como pago fallido.
+}
+
+const retrying = !confirmed && attempt < MAX_ATTEMPTS;
+
+if (retrying) {
+  const next = new URLSearchParams({ intento: String(attempt + 1) });
+  if (slug) next.set('plan', slug);
+  Astro.response.headers.set('Refresh', `${RETRY_SECONDS}; url=/checkout/success?${next}`);
+}
+Astro.response.headers.set('Cache-Control', 'no-store');
 ---
 
-<Layout title="¡Listo! · SPEI Scan">
+<Layout title={`${confirmed ? '¡Listo!' : 'Confirmando'} · SPEI Scan`}>
   <section class="min-h-screen flex items-center justify-center px-4 py-32">
     <div class="card p-10 max-w-md text-center">
-      <div class="w-14 h-14 mx-auto mb-6 rounded-full bg-brand-green/15 flex items-center justify-center">
-        <svg class="w-7 h-7 text-brand-green" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-          <polyline points="5 13 10 18 20 7" />
-        </svg>
-      </div>
-      <h1 class="font-display text-2xl text-white mb-3">¡Bienvenido!</h1>
-      <p class="text-white/60 text-sm mb-7">
-        Tu suscripción está activa. Ya puedes validar comprobantes SPEI desde la app.
-      </p>
+      {confirmed ? (
+        <>
+          <div class="w-14 h-14 mx-auto mb-6 rounded-full bg-brand-green/15 flex items-center justify-center">
+            <svg class="w-7 h-7 text-brand-green" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="5 13 10 18 20 7" />
+            </svg>
+          </div>
+          <h1 class="font-display text-2xl text-white mb-3">¡Listo!</h1>
+          <p class="text-white/60 text-sm mb-7">
+            {plan ? `Tu plan ${plan.name} está activo.` : 'Tu suscripción está activa.'} Ya puedes validar
+            comprobantes SPEI desde la app.
+          </p>
+        </>
+      ) : retrying ? (
+        <>
+          <div class="w-14 h-14 mx-auto mb-6 rounded-full border-2 border-brand-line border-t-brand-green animate-spin" aria-hidden="true"></div>
+          <h1 class="font-display text-2xl text-white mb-3">Confirmando con Stripe…</h1>
+          <p class="text-white/60 text-sm mb-7" role="status">
+            Suele tardar unos segundos. Esta página se actualiza sola.
+          </p>
+        </>
+      ) : (
+        <>
+          <h1 class="font-display text-2xl text-white mb-3">Todavía no vemos el cambio</h1>
+          <p class="text-white/60 text-sm mb-7">
+            La confirmación está tardando más de lo normal. No vuelvas a pagar: revisa tu plan en Mi cuenta
+            en unos minutos.
+          </p>
+        </>
+      )}
       <a href="/cuenta" class="btn-primary w-full">Ir a mi cuenta</a>
-      <p class="mt-5 text-xs text-white/40">
-        Los cambios pueden tardar unos segundos en reflejarse en la app móvil.
-      </p>
+      {confirmed && (
+        <p class="mt-5 text-xs text-white/40">
+          Los cambios pueden tardar unos segundos en reflejarse en la app móvil.
+        </p>
+      )}
     </div>
   </section>
 </Layout>

@@ -17,7 +17,8 @@ try {
   status = await apiFetch<SubscriptionStatus>('/subscription/status', { token });
 
   if (status.plan_slug) {
-    const plans = await apiFetch<Plan[]>('/plans');
+    // /plans solo trae los públicos y Free no lo es.
+    const plans = await apiFetch<Plan[]>('/plans/all');
     activePlan = plans.find((p) => p.slug === status!.plan_slug) ?? null;
   }
 } catch (e) {
@@ -77,7 +78,9 @@ const noticeMessages: Record<string, string> = {
               </h2>
               {activePlan && (
                 <p class="text-white/55 text-sm mt-1">
-                  ${activePlan.formatted_price} {activePlan.currency.toUpperCase()} / {activePlan.interval}
+                  {activePlan.price === 0
+                    ? 'Gratis'
+                    : `$${activePlan.formatted_price} ${activePlan.currency.toUpperCase()} / ${activePlan.interval}`}
                 </p>
               )}
             </div>

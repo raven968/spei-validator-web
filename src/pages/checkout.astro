@@ -1,6 +1,7 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import { apiFetch, ApiError } from '../lib/api';
+import { planAction } from '../lib/planAction';
 import type { Plan, SubscriptionStatus } from '../lib/types';
 
 const token = Astro.locals.sessionToken!;
@@ -45,7 +46,7 @@ try {
 
       <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-5 max-w-5xl mx-auto">
         {plans.map((plan) => {
-          const isActive = status?.plan_slug === plan.slug && status?.subscribed;
+          const action = planAction(plan, plans, status);
           const isHighlighted = plan.slug === 'business';
           return (
             <div
@@ -103,15 +104,22 @@ try {
                 ))}
               </ul>
 
-              {isActive ? (
+              {action.kind === 'current' && (
                 <div class="rounded-xl border border-brand-green/30 bg-brand-green/10 px-4 py-3 text-center text-sm text-brand-mint">
                   Plan activo
                 </div>
-              ) : (
+              )}
+              {(action.kind === 'link' || action.kind === 'unavailable') && (
+                <p class="text-sm text-white/55">{action.note}</p>
+              )}
+              {action.kind === 'link' && (
+                <a href="/cuenta" class="btn-ghost w-full mt-4">{action.label}</a>
+              )}
+              {action.kind === 'buy' && (
                 <form method="POST" action="/api/subscription/checkout">
                   <input type="hidden" name="plan_slug" value={plan.slug} />
                   <button type="submit" class={`${isHighlighted ? 'btn-primary' : 'btn-ghost'} w-full`}>
-                    {status?.subscribed ? `Cambiar a ${plan.name}` : `Suscribirme a ${plan.name}`}
+                    {action.label}
                   </button>
                 </form>
               )}
