@@ -25,7 +25,8 @@ if (Astro.request.method === 'POST') {
       body: { name, email, password },
     });
     setSessionCookie(Astro.cookies, data.access_token);
-    return Astro.redirect(safeReturn);
+    // Antes iba directo a los planes, sin avisar que Free se activa al verificar el correo.
+    return Astro.redirect('/verificar-correo');
   } catch (e) {
     error = e instanceof ApiError ? e.message : 'No pudimos crear tu cuenta.';
   }

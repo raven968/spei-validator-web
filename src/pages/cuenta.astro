@@ -1,4 +1,5 @@
 ---
+import VerifyEmailNotice from '../components/VerifyEmailNotice.astro';
 import Layout from '../layouts/Layout.astro';
 import { apiFetch, ApiError } from '../lib/api';
 import type { Plan, SubscriptionStatus } from '../lib/types';
@@ -49,6 +50,8 @@ const noticeMessages: Record<string, string> = {
           <button type="submit" class="btn-ghost text-sm">Cerrar sesión</button>
         </form>
       </div>
+
+      <VerifyEmailNotice subscribed={Boolean(status?.subscribed)} />
 
       {error && (
         <div class="mb-6 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">

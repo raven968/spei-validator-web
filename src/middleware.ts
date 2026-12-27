@@ -1,7 +1,7 @@
 import { defineMiddleware } from 'astro:middleware';
 import { clearSessionCookie, getSessionToken, loadCurrentUser } from './lib/session';
 
-const PROTECTED_PREFIXES = ['/cuenta', '/checkout'];
+const PROTECTED_PREFIXES = ['/cuenta', '/checkout', '/verificar-correo'];
 
 export const onRequest = defineMiddleware(async (context, next) => {
   const { url, cookies, locals, redirect } = context;

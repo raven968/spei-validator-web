@@ -1,0 +1,18 @@
+---
+/** Aviso para quien no ha verificado su correo. No impide contratar un plan. */
+interface Props {
+  subscribed: boolean;
+}
+
+const { subscribed } = Astro.props;
+const show = Astro.locals.user && !Astro.locals.user.email_verified_at;
+---
+
+{show && (
+  <div class="mb-6 rounded-lg border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-sm text-amber-100">
+    {subscribed
+      ? 'Verifica tu correo para poder usar la app.'
+      : 'Verifica tu correo para usar la app. Al hacerlo, activamos tu plan Free automáticamente.'}
+    <a href="/verificar-correo" class="ml-1 underline hover:text-white">Verificar correo</a>
+  </div>
+)}

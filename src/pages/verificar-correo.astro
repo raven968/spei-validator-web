@@ -1,0 +1,70 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { apiFetch } from '../lib/api';
+import type { Plan } from '../lib/types';
+
+/** Destino tras registrarse: el plan Free se activa al verificar el correo. */
+const user = Astro.locals.user!;
+const verified = Boolean(user.email_verified_at);
+
+const messages: Record<string, { ok: boolean; text: string }> = {
+  enviado: { ok: true, text: 'Te enviamos un correo nuevo. Usa el enlace más reciente.' },
+  limite: { ok: false, text: 'Pediste varios correos seguidos. Espera un minuto e intenta de nuevo.' },
+  error: { ok: false, text: 'No pudimos enviar el correo. Intenta de nuevo en un momento.' },
+};
+const message = messages[Astro.url.searchParams.get('estado') ?? ''];
+
+let free: Plan | undefined;
+try {
+  free = (await apiFetch<Plan[]>('/plans/all')).find((p) => p.slug === 'free');
+} catch {
+  // Solo sirve para mostrar el límite del plan; la página funciona sin él.
+}
+const freeText = free ? `tu plan Free con ${free.validation_limit} validaciones al mes` : 'tu plan Free';
+---
+
+<Layout title={`${verified ? 'Correo verificado' : 'Revisa tu correo'} · SPEI Scan`}>
+  <section class="min-h-screen flex items-center justify-center px-4 py-32">
+    <div class="card p-10 max-w-md w-full text-center">
+      {verified ? (
+        <>
+          <h1 class="font-display text-2xl text-white mb-3">Tu correo está verificado</h1>
+          <p class="text-white/60 text-sm mb-7">Ya puedes iniciar sesión en la app y validar comprobantes.</p>
+          <a href="/cuenta" class="btn-primary w-full">Ir a mi cuenta</a>
+        </>
+      ) : (
+        <>
+          <h1 class="font-display text-2xl text-white mb-3">Revisa tu correo</h1>
+          <p class="text-white/60 text-sm mb-3">
+            Enviamos un enlace a <strong class="text-white break-all">{user.email}</strong>. Ábrelo para
+            verificar tu cuenta y activar {freeText}. No necesitas tarjeta.
+          </p>
+          <p class="text-white/45 text-xs mb-7">
+            El enlace dura 1 hora. Si no lo ves, revisa la carpeta de spam.
+          </p>
+
+          {message && (
+            <div
+              role="status"
+              class={`mb-6 rounded-lg border px-4 py-3 text-sm ${
+                message.ok
+                  ? 'border-brand-green/30 bg-brand-green/10 text-brand-mint'
+                  : 'border-red-500/30 bg-red-500/10 text-red-200'
+              }`}
+            >
+              {message.text}
+            </div>
+          )}
+
+          <a href="/verificar-correo" class="btn-primary w-full">Ya lo verifiqué</a>
+          <form method="POST" action="/api/auth/reenviar-correo" class="mt-3">
+            <button type="submit" class="btn-ghost w-full">Reenviar correo</button>
+          </form>
+          <p class="mt-6 text-sm text-white/45">
+            ¿Necesitas más validaciones? <a href="/checkout" class="text-brand-green hover:underline">Ver planes</a>
+          </p>
+        </>
+      )}
+    </div>
+  </section>
+</Layout>
